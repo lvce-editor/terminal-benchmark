@@ -1,0 +1,126 @@
+name: Terminal benchmark
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Benchmark (${{ matrix.editor }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        editor: [lvce, vscode, cursor, zed, theia, rscode, lapce, idea, geany, xterm, alacritty, kitty]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 curl xz-utils xvfb xauth xdotool openbox imagemagick \
+            geany libvte-2.91-0 xterm alacritty kitty \
+            libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libxkbcommon-x11-0 \
+            libxkbfile1 libsecret-1-0 mesa-utils mesa-vulkan-drivers libvulkan1 \
+            libasound2t64 fonts-dejavu-core libwebkit2gtk-4.1-0
+      - name: Describe editor archive
+        id: archive
+        env:
+          EDITOR: ${{ matrix.editor }}
+        run: |
+          python3 - <<'PYTHON'
+          import hashlib, json, os
+          from pathlib import Path
+          entries = json.loads(Path('config/editors.lock.json').read_text())
+          entry = next(item for item in entries if item['id'] == os.environ['EDITOR'])
+          digest = hashlib.sha256(json.dumps({k: entry[k] for k in ('id', 'url', 'sha256', 'archive')}, sort_keys=True).encode()).hexdigest()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f"has_archive={'true' if entry.get('archive') else 'false'}", file=output)
+              print(f"path=.tmp/apps/{entry.get('archive')}", file=output)
+              print(f"key=terminal-{entry['id']}-{digest}", file=output)
+          PYTHON
+      - uses: actions/cache/restore@v4
+        if: steps.archive.outputs.has_archive == 'true'
+        id: archive-cache
+        with:
+          path: ${{ steps.archive.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ steps.archive.outputs.key }}
+      - name: Download checksum-pinned editor
+        run: python3 scripts/install.py --editors "${{ matrix.editor }}"
+      - name: Save verified archive
+        if: steps.archive.outputs.has_archive == 'true' && steps.archive-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.archive.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ steps.archive.outputs.key }}
+      - name: Measure terminal workloads
+        run: |
+          if [[ "${{ github.event_name }}" == pull_request ]]; then
+            bash scripts/run.sh --editor "${{ matrix.editor }}" --repeats 1
+          else
+            bash scripts/run.sh --editor "${{ matrix.editor }}" --repeats 3
+          fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: terminal-${{ matrix.editor }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 90
+
+  test:
+    name: benchmark
+    needs: benchmark
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run accounting tests
+        run: python3 -m unittest discover -s tests
+      - name: Download all editor results
+        if: needs.benchmark.result == 'success'
+        uses: actions/download-artifact@v5
+        with:
+          pattern: terminal-*
+          path: results/editors
+      - name: Build and validate measured report
+        if: needs.benchmark.result == 'success'
+        env:
+          BENCHMARK_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BENCHMARK_COMMIT: ${{ github.sha }}
+        run: python3 scripts/report.py --run-url "$BENCHMARK_RUN_URL" --commit "$BENCHMARK_COMMIT"
+      - name: Upload Pages artifact
+        if: needs.benchmark.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .tmp/pages
+      - name: Require editor matrix success
+        if: needs.benchmark.result != 'success'
+        run: exit 1
+
+  deploy:
+    name: Deploy Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [benchmark, test]
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

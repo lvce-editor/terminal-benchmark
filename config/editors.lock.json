@@ -1,0 +1,194 @@
+[
+  {
+    "id": "lvce",
+    "name": "LVCE Editor",
+    "version": "v0.129.16",
+    "archive": "lvce-v0.129.16_amd64.deb",
+    "url": "https://github.com/lvce-editor/lvce-editor/releases/download/v0.129.16/lvce-v0.129.16_amd64.deb",
+    "sha256": "9c10d7e1b80b8c61be44d77a6948f9ba089f0f34752de2f1273084feaea5ee86",
+    "binary": "usr/lib/lvce/lvce",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "vscode",
+    "name": "VS Code",
+    "version": "1.150.0",
+    "archive": "code-stable-x64-1796795888.tar.gz",
+    "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/c1c08d4bc39acf595a956a93846b9cd257d466af/code-stable-x64-1796795888.tar.gz",
+    "sha256": "eec9b2fef7f202ea964c29f4ad27a0925f5980e4b9932207a6555cd875661105",
+    "binary": "VSCode-linux-x64/code",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "version": "3.33.38",
+    "archive": "cursor_3.33.38_amd64.deb",
+    "url": "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/linux/x64/deb/amd64/deb/cursor_3.33.38_amd64.deb",
+    "sha256": "e033b435e9b7e89fb72bada31112166d2c7236bab5ff000c42ff006b7b828b23",
+    "binary": "usr/share/cursor/cursor",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "zed",
+    "name": "Zed",
+    "version": "v1.32.0",
+    "archive": "zed-linux-x86_64.tar.gz",
+    "url": "https://github.com/zed-industries/zed/releases/download/v1.32.0/zed-linux-x86_64.tar.gz",
+    "sha256": "ce164b3f1f92cc947379c6c1dad359d0d7ac05fe1439a5ef387f4ddbc2a8221c",
+    "binary": "zed.app/libexec/zed-editor",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "theia",
+    "name": "Eclipse Theia IDE",
+    "version": "1.77.0",
+    "archive": "TheiaIDE-1.77.0.deb",
+    "url": "https://download.eclipse.org/theia/ide/1.77.0/linux/TheiaIDE.deb",
+    "sha256": "62f23c9e5befb9b6ce8b804e96d87736c053e20703848f48039b1a2192137fbc",
+    "binary": "opt/TheiaIDE/theia-ide-electron-app",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "rscode",
+    "name": "RSCode",
+    "version": "v1.151.0.1",
+    "archive": "RSCode-1.151.0.1-linux-x64.tar.gz",
+    "url": "https://github.com/rokartur/rscode/releases/download/v1.151.0.1/RSCode-1.151.0.1-linux-x64.tar.gz",
+    "sha256": "51816fb5f8cc8b15423c462642da5917b57267953b07cfcfbcfeb9b4adaf6af1",
+    "binary": "RSCode-linux-x64/rscode",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "lapce",
+    "name": "Lapce",
+    "version": "0.4.6",
+    "archive": "lapce-linux-amd64.tar.gz",
+    "url": "https://github.com/lapce/lapce/releases/download/v0.4.6/lapce-linux-amd64.tar.gz",
+    "sha256": "7a0945e6862bbe207316ba05ac5d634fc8a55069b61e4ec8989af632250d0984",
+    "binary": "Lapce/lapce",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "ctrl+grave"
+      ]
+    }
+  },
+  {
+    "id": "idea",
+    "name": "IntelliJ IDEA CE",
+    "version": "2026.3.1",
+    "archive": "idea-2026.3.1.tar.gz",
+    "url": "https://download.jetbrains.com/idea/idea-2026.3.1.tar.gz",
+    "sha256": "4c7d26bd9241e188f6a419c22d22ce08510fd0a769489573626987bed15ea4f5",
+    "binary": "idea-IU-263.8311.190/bin/idea.sh",
+    "terminal": {
+      "kind": "integrated",
+      "open": "keys",
+      "keys": [
+        "alt+F12"
+      ],
+      "startupSettleSeconds": 40
+    }
+  },
+  {
+    "id": "geany",
+    "name": "Geany (VTE)",
+    "version": "Ubuntu 26.04 package",
+    "archive": null,
+    "url": null,
+    "sha256": null,
+    "binary": "geany",
+    "package": "geany",
+    "notes": "Ubuntu 26.04 runner package; its terminal tab is GNOME VTE (libvte-2.91).",
+    "terminal": {
+      "kind": "integrated",
+      "open": "launch",
+      "focusKeys": [
+        "F4"
+      ]
+    }
+  },
+  {
+    "id": "xterm",
+    "name": "xterm (standalone)",
+    "version": "Ubuntu 26.04 package",
+    "archive": null,
+    "url": null,
+    "sha256": null,
+    "binary": "xterm",
+    "package": "xterm",
+    "notes": "Standalone baseline: classic X11 terminal.",
+    "terminal": {
+      "kind": "standalone",
+      "open": "launch"
+    }
+  },
+  {
+    "id": "alacritty",
+    "name": "Alacritty (standalone)",
+    "version": "Ubuntu 26.04 package",
+    "archive": null,
+    "url": null,
+    "sha256": null,
+    "binary": "alacritty",
+    "package": "alacritty",
+    "notes": "Standalone baseline: GPU (OpenGL) terminal, here on llvmpipe.",
+    "terminal": {
+      "kind": "standalone",
+      "open": "launch"
+    }
+  },
+  {
+    "id": "kitty",
+    "name": "kitty (standalone)",
+    "version": "Ubuntu 26.04 package",
+    "archive": null,
+    "url": null,
+    "sha256": null,
+    "binary": "kitty",
+    "package": "kitty",
+    "notes": "Standalone baseline: GPU (OpenGL) terminal, here on llvmpipe.",
+    "terminal": {
+      "kind": "standalone",
+      "open": "launch"
+    }
+  }
+]
