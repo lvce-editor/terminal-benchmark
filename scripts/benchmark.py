@@ -41,9 +41,12 @@ WORKSPACE_NAME = "terminal-bench-workspace"
 SHIM = r"""#!{real_bash}
 DIR={directory}
 REAL={real_bash}
+tty0=0; tty1=0; armed=0
+[[ -t 0 ]] && tty0=1
+[[ -t 1 ]] && tty1=1
+[[ -e $DIR/armed ]] && armed=1
 printf '%s pid=%s ppid=%s tty0=%s tty1=%s armed=%s args=%q\n' "$EPOCHREALTIME" "$$" "$PPID" \
-  "$([[ -t 0 ]] && echo 1 || echo 0)" "$([[ -t 1 ]] && echo 1 || echo 0)" \
-  "$([[ -e $DIR/armed ]] && echo 1 || echo 0)" "$*" >> "$DIR/invocations.log"
+  "$tty0" "$tty1" "$armed" "$*" >> "$DIR/invocations.log"
 for arg in "$@"; do
   if [[ $arg == -c ]]; then exec "$REAL" "$@"; fi
 done
@@ -112,8 +115,6 @@ def command_for(editor, home, workspace, shim):
     if editor_id == "kitty":
         return [binary, "-o", "initial_window_width=160c", "-o", "initial_window_height=42c",
                 "-o", "remember_window_size=no", str(shim)]
-    if editor_id == "geany":
-        return [binary, "--new-instance", "--no-session", "--config", str(home / "geany")]
     return [binary, *args, str(workspace)]
 
 
@@ -180,7 +181,6 @@ def prepare_profile(editor, home, workspace, shim, environment):
         settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text(json.dumps({
             "terminal": {"shell": {"program": str(shim)}},
-            "session": {"trust_all_worktrees": True},
             "telemetry": {"diagnostics": False, "metrics": False},
         }, indent=2) + "\n")
     if editor_id == "theia":
@@ -196,10 +196,6 @@ def prepare_profile(editor, home, workspace, shim, environment):
         settings = home / "config/lapce-stable/settings.toml"
         settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text(f'[terminal]\nshell = "{shim}"\n')
-    if editor_id == "geany":
-        config = home / "geany/geany.conf"
-        config.parent.mkdir(parents=True, exist_ok=True)
-        config.write_text(f"[geany]\nmsgwindow_visible=true\n\n[VTE]\nload_vte=true\nshell={shim}\n")
     if editor_id == "idea":
         options = home / "idea.vmoptions"
         options.write_text("\n".join([
@@ -280,7 +276,7 @@ def open_terminal(editor, directory, process, sampler, window_timeout, artifacts
             raise TrialError("the terminal never started the benchmark shell")
         readiness["attempts"] = 0
         if config.get("focusKeys"):
-            # The terminal started with the application; bring it into view so it renders.
+            # The terminal started with the application but is hidden; bring it into view.
             windows = wait_for_window(sampler, process, window_timeout)
             time.sleep(config.get("startupSettleSeconds", 5))
             screenshot(artifacts / f"{label}-window.png")
@@ -292,11 +288,19 @@ def open_terminal(editor, directory, process, sampler, window_timeout, artifacts
     time.sleep(config.get("startupSettleSeconds", 12))
     windows = visible_windows(sorted(_tree(process.pid))) or windows
     activate(windows[-1])
-    event = wait_for_event(directory, claimed, 0.5, process, sampler)
-    if event:
-        readiness.update({"attempts": 0, "openedAtStartup": True})
-        return event, readiness
+    if config.get("armAtLaunch"):
+        # This editor opens its terminal at startup; use that terminal.
+        event = wait_for_event(directory, claimed, 0.5, process, sampler)
+        if event:
+            readiness.update({"attempts": 0, "openedAtStartup": True})
+            return event, readiness
     screenshot(artifacts / f"{label}-window.png")
+    for key in config.get("preKeys", []):
+        subprocess.run(["xdotool", "key", "--clearmodifiers", key], capture_output=True, check=False, timeout=10)
+        time.sleep(1)
+    # Arm only now, so shells that an editor starts on its own at startup
+    # (for example hidden agent terminals) cannot claim the benchmark.
+    (directory / "armed").touch()
     for attempt in range(1, 6):
         windows = visible_windows(sorted(_tree(process.pid))) or windows
         activate(windows[-1])
@@ -409,7 +413,8 @@ def trial(editor, args, repeat, artifacts):
             prepare_profile(editor, home, workspace, shim, environment)
             command = command_for(editor, home, workspace, shim)
             result["command"] = [str(part) for part in command]
-            (directory / "armed").touch()
+            if editor["terminal"]["open"] == "launch" or editor["terminal"].get("armAtLaunch"):
+                (directory / "armed").touch()
             with log_path.open("w") as log:
                 process = subprocess.Popen(command, cwd=workspace, env=environment, stdout=log,
                                            stderr=subprocess.STDOUT, start_new_session=True)

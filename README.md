@@ -36,13 +36,15 @@ byte-identical output. Their SHA-256 is stored with every trial.
   their SHA-256 before extraction. Entries marked `package` come from the
   runner's Ubuntu archive. Profiles, HOME and XDG directories are temporary.
 - **Startup prompts.** Prompts that would cover the terminal are turned off
-  in each trial's profile: workspace trust (Zed, Theia), the OS keyring prompt
+  in each trial's profile: workspace trust (Theia; Zed's trust prompt is
+  accepted with Enter because its setting did not suppress it), the OS keyring prompt
   (`--password-store=basic` for VS Code and Cursor) and IntelliJ's consent and
   trust dialogs.
 - **Which shell runs.** Each trial writes a small `bash` shim that is put first
   on `PATH`, set as `$SHELL`, and set as the default terminal profile where an
   editor has such a setting (VS Code, Cursor and RSCode profiles, Zed
-  `terminal.shell`, Geany's `[VTE] shell`). LVCE starts `bash -i` from `PATH`.
+  `terminal.shell`, Theia `terminal.integrated.profiles.linux`, Lapce
+  `terminal.shell`). LVCE starts `bash -i` from `PATH`.
   The shim only takes over in an interactive terminal (stdin and stdout are
   TTYs and there is no `-c`), and only once per trial. Every other
   invocation, such as an editor resolving its shell environment, is passed to
@@ -55,8 +57,10 @@ byte-identical output. Their SHA-256 is stored with every trial.
   presses the editor's terminal key binding with `xdotool` (``ctrl+` `` for most, `alt+F12` for IntelliJ). It
   retries up to five times. The terminal counts as ready only when the shim
   reports that it was started, together with the terminal's rows and columns.
-  Standalone terminals run the shim directly at 160×42 cells. Geany starts its
-  VTE terminal at launch; the harness then presses F4 to show it.
+  Standalone terminals run the shim directly at 160×42 cells. The shim is armed
+  just before the key is pressed (or before launch for terminals that start
+  with the application), so shells that an editor starts by itself, such as
+  Cursor's hidden agent terminals, cannot claim the benchmark.
 - **Timing.** The harness tells the shim to start each workload. The shim
   records `$EPOCHREALTIME` before and after the command. Because the command
   writes into the terminal's pty, it can only finish once the terminal has read
@@ -76,6 +80,15 @@ byte-identical output. Their SHA-256 is stored with every trial.
   300 s, or an editor that stays busy for 90 s after a workload marks the trial
   **invalid**. It is never reported as zero or as a fast result.
 
+## Not included
+
+- **Geany (VTE terminal plugin).** The terminal starts with Geany, but its tab
+  is hidden in the message window. Showing it with F4 made Geany exit cleanly
+  (code 0) in every trial, so it could not be measured honestly.
+- **Eclipse IDE.** Its TM Terminal opens through a launcher dialog instead of a
+  single key binding.
+- **Atom.** It has no built-in terminal.
+
 ## Caveats
 
 - No GPU: Zed, Alacritty, kitty and the WebGL renderer in xterm.js-based
@@ -92,7 +105,7 @@ byte-identical output. Their SHA-256 is stored with every trial.
 
 ```sh
 sudo apt-get install -y python3 xvfb xauth xdotool openbox imagemagick \
-  xterm alacritty kitty geany libvte-2.91-0 fonts-dejavu-core
+  xterm alacritty kitty fonts-dejavu-core
 python3 scripts/install.py --editors lvce
 bash scripts/run.sh --editor lvce --repeats 1
 python3 -m unittest discover -s tests

@@ -23,14 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        editor: [lvce, vscode, cursor, zed, theia, rscode, lapce, idea, geany, xterm, alacritty, kitty]
+        editor: [lvce, vscode, cursor, zed, theia, rscode, lapce, idea, xterm, alacritty, kitty]
     steps:
       - uses: actions/checkout@v5
       - name: Install desktop dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y python3 curl xz-utils xvfb xauth xdotool openbox imagemagick \
-            geany libvte-2.91-0 xterm alacritty kitty \
+            xterm alacritty kitty \
             libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 libxkbcommon-x11-0 \
             libxkbfile1 libsecret-1-0 mesa-utils mesa-vulkan-drivers libvulkan1 \
             libasound2t64 fonts-dejavu-core libwebkit2gtk-4.1-0

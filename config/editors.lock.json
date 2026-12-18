@@ -60,6 +60,9 @@
       "open": "keys",
       "keys": [
         "ctrl+grave"
+      ],
+      "preKeys": [
+        "Return"
       ]
     }
   },
@@ -76,7 +79,8 @@
       "open": "keys",
       "keys": [
         "ctrl+grave"
-      ]
+      ],
+      "armAtLaunch": true
     }
   },
   {
@@ -108,7 +112,8 @@
       "open": "keys",
       "keys": [
         "ctrl+grave"
-      ]
+      ],
+      "armAtLaunch": true
     }
   },
   {
@@ -126,24 +131,6 @@
         "alt+F12"
       ],
       "startupSettleSeconds": 40
-    }
-  },
-  {
-    "id": "geany",
-    "name": "Geany (VTE)",
-    "version": "Ubuntu 26.04 package",
-    "archive": null,
-    "url": null,
-    "sha256": null,
-    "binary": "geany",
-    "package": "geany",
-    "notes": "Ubuntu 26.04 runner package; its terminal tab is GNOME VTE (libvte-2.91).",
-    "terminal": {
-      "kind": "integrated",
-      "open": "launch",
-      "focusKeys": [
-        "F4"
-      ]
     }
   },
   {
