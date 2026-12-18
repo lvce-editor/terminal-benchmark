@@ -86,9 +86,9 @@ def seq_bytes(count: int) -> int:
 def default_workloads(fixture_dir: Path, scale: float = 1.0) -> tuple[list[Workload], dict[str, str]]:
     """Write fixtures and return workloads plus fixture checksums."""
     fixture_dir.mkdir(parents=True, exist_ok=True)
-    plain = plain_text(int(16 * MIB * scale))
-    ansi = ansi_text(int(8 * MIB * scale))
-    seq_count = int(1_000_000 * scale)
+    plain = plain_text(int(64 * MIB * scale))
+    ansi = ansi_text(int(32 * MIB * scale))
+    seq_count = int(4_000_000 * scale)
     files = {"plain.txt": plain, "ansi.txt": ansi}
     checksums = {}
     for name, data in files.items():

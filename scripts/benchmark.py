@@ -41,6 +41,9 @@ WORKSPACE_NAME = "terminal-bench-workspace"
 SHIM = r"""#!{real_bash}
 DIR={directory}
 REAL={real_bash}
+printf '%s pid=%s ppid=%s tty0=%s tty1=%s armed=%s args=%q\n' "$EPOCHREALTIME" "$$" "$PPID" \
+  "$([[ -t 0 ]] && echo 1 || echo 0)" "$([[ -t 1 ]] && echo 1 || echo 0)" \
+  "$([[ -e $DIR/armed ]] && echo 1 || echo 0)" "$*" >> "$DIR/invocations.log"
 for arg in "$@"; do
   if [[ $arg == -c ]]; then exec "$REAL" "$@"; fi
 done
@@ -89,9 +92,11 @@ def command_for(editor, home, workspace, shim):
     if editor_id in {*LVCE_IDS, "vscode", "cursor", "zed"}:
         args += ["--user-data-dir", str(home / "profile")]
     if editor_id == "vscode":
-        args += ["--disable-extensions", "--skip-welcome", "--skip-release-notes", "--new-window"]
+        args += ["--disable-extensions", "--skip-welcome", "--skip-release-notes", "--new-window",
+                 "--password-store=basic"]
     if editor_id == "cursor":
-        args += ["--disable-extensions", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--new-window"]
+        args += ["--disable-extensions", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--new-window",
+                 "--password-store=basic"]
     if editor_id == "rscode":
         args += ["--user-data-dir", str(home / "profile"), "--extensions-dir", str(home / "extensions"),
                  "--disable-extensions", "--skip-welcome", "--skip-release-notes", "--new-window"]
@@ -175,8 +180,22 @@ def prepare_profile(editor, home, workspace, shim, environment):
         settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text(json.dumps({
             "terminal": {"shell": {"program": str(shim)}},
+            "session": {"trust_all_worktrees": True},
             "telemetry": {"diagnostics": False, "metrics": False},
         }, indent=2) + "\n")
+    if editor_id == "theia":
+        for name in (".theia-ide", ".theia"):
+            settings = home / name / "settings.json"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text(json.dumps({
+                "security.workspace.trust.enabled": False,
+                "terminal.integrated.profiles.linux": {"bench": {"path": str(shim)}},
+                "terminal.integrated.defaultProfile.linux": "bench",
+            }, indent=2) + "\n")
+    if editor_id == "lapce":
+        settings = home / "config/lapce-stable/settings.toml"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text(f'[terminal]\nshell = "{shim}"\n')
     if editor_id == "geany":
         config = home / "geany/geany.conf"
         config.parent.mkdir(parents=True, exist_ok=True)
@@ -245,12 +264,18 @@ def wait_for_event(directory, predicate, timeout, process, sampler):
     return None
 
 
-def open_terminal(editor, directory, process, sampler, window_timeout):
-    """Arm the shim, then open the integrated terminal until the shim claims it."""
+def open_terminal(editor, directory, process, sampler, window_timeout, artifacts, label):
+    """Wait for the shim to be claimed by the editor's terminal.
+
+    The shim is armed before launch, so a terminal that an editor opens or
+    restores at startup is claimed directly. Otherwise the editor's terminal
+    key binding is pressed until the shim reports that it was started.
+    """
     config = editor["terminal"]
+    claimed = lambda e: e[0] == "claimed"
     readiness = {"method": config["open"]}
     if config["open"] == "launch":
-        event = wait_for_event(directory, lambda e: e[0] == "claimed", window_timeout, process, sampler)
+        event = wait_for_event(directory, claimed, window_timeout, process, sampler)
         if not event:
             raise TrialError("the terminal never started the benchmark shell")
         readiness["attempts"] = 0
@@ -258,26 +283,35 @@ def open_terminal(editor, directory, process, sampler, window_timeout):
             # The terminal started with the application; bring it into view so it renders.
             windows = wait_for_window(sampler, process, window_timeout)
             time.sleep(config.get("startupSettleSeconds", 5))
-            subprocess.run(["xdotool", "windowactivate", "--sync", windows[-1]], capture_output=True, check=False, timeout=10)
-            subprocess.run(["xdotool", "windowsize", windows[-1], "1280", "720"], capture_output=True, check=False, timeout=10)
+            screenshot(artifacts / f"{label}-window.png")
+            activate(windows[-1])
             for key in config["focusKeys"]:
                 subprocess.run(["xdotool", "key", "--clearmodifiers", key], capture_output=True, check=False, timeout=10)
         return event, readiness
     windows = wait_for_window(sampler, process, window_timeout)
     time.sleep(config.get("startupSettleSeconds", 12))
-    (directory / "armed").touch()
+    windows = visible_windows(sorted(_tree(process.pid))) or windows
+    activate(windows[-1])
+    event = wait_for_event(directory, claimed, 0.5, process, sampler)
+    if event:
+        readiness.update({"attempts": 0, "openedAtStartup": True})
+        return event, readiness
+    screenshot(artifacts / f"{label}-window.png")
     for attempt in range(1, 6):
-        windows = visible_windows(sorted({process.pid} | set(_tree(process.pid)))) or windows
-        window = windows[-1]
-        subprocess.run(["xdotool", "windowactivate", "--sync", window], capture_output=True, check=False, timeout=10)
-        subprocess.run(["xdotool", "windowsize", window, "1280", "720"], capture_output=True, check=False, timeout=10)
+        windows = visible_windows(sorted(_tree(process.pid))) or windows
+        activate(windows[-1])
         for key in config["keys"]:
             subprocess.run(["xdotool", "key", "--clearmodifiers", key], capture_output=True, check=False, timeout=10)
-        event = wait_for_event(directory, lambda e: e[0] == "claimed", 15, process, sampler)
+        event = wait_for_event(directory, claimed, 15, process, sampler)
         if event:
             readiness["attempts"] = attempt
             return event, readiness
     raise TrialError(f"pressing {config['keys']} never started a terminal with the benchmark shell")
+
+
+def activate(window):
+    subprocess.run(["xdotool", "windowactivate", "--sync", window], capture_output=True, check=False, timeout=10)
+    subprocess.run(["xdotool", "windowsize", window, "1280", "720"], capture_output=True, check=False, timeout=10)
 
 
 def _tree(pid):
@@ -375,14 +409,14 @@ def trial(editor, args, repeat, artifacts):
             prepare_profile(editor, home, workspace, shim, environment)
             command = command_for(editor, home, workspace, shim)
             result["command"] = [str(part) for part in command]
-            if editor["terminal"]["open"] == "launch":
-                (directory / "armed").touch()
+            (directory / "armed").touch()
             with log_path.open("w") as log:
                 process = subprocess.Popen(command, cwd=workspace, env=environment, stdout=log,
                                            stderr=subprocess.STDOUT, start_new_session=True)
             sampler = TreeSampler(process.pid)
             sampler.start()
-            claimed, readiness = open_terminal(editor, directory, process, sampler, args.startup_timeout)
+            claimed, readiness = open_terminal(editor, directory, process, sampler, args.startup_timeout,
+                                               artifacts, f"{editor['id']}-{repeat}")
             sampler.shell_pid = int(claimed[1])
             readiness["terminalSize"] = claimed[3] if len(claimed) > 3 else None
             time.sleep(args.terminal_settle_seconds)
@@ -395,6 +429,8 @@ def trial(editor, args, repeat, artifacts):
             screenshot(artifacts / f"{editor['id']}-{repeat}-error.png")
             result.update({"valid": False, "error": str(error),
                            "events": read_events(directory),
+                           "shellInvocations": (directory / "invocations.log").read_text(errors="replace")[-4000:]
+                           if (directory / "invocations.log").exists() else "",
                            "log": log_path.read_text(errors="replace")[-6000:] if log_path.exists() else ""})
         finally:
             if sampler:
